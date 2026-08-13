@@ -1,0 +1,10 @@
+langgraph
+langchain
+langchain-community
+pydantic
+chromadb
+streamlit
+ollama
+groq
+python-dotenv
+sqlalchemy
