@@ -1,10 +1,9 @@
 langgraph
 langchain
+langchain_groq
 langchain-community
 pydantic
 chromadb
 streamlit
-ollama
-groq
 python-dotenv
 sqlalchemy
