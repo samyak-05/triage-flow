@@ -2,7 +2,7 @@ import json
 from dotenv import load_dotenv
 from langchain_groq import ChatGroq
 from langgraph.graph import StateGraph, START, END
-from schemas import TicketState, Ticket
+from schemas import TicketState, Ticket, Classification
 
 load_dotenv()
 
@@ -48,16 +48,48 @@ def intake_node(state: TicketState) -> dict:
 
     return {"ticket": updated_ticket}
 
+#Classifier Node
+def classifier_node(state : TicketState) -> dict:
+    """Its main task is to process the Ticket to form opinion on category of raised issue and its urgency."""
 
-initial_state = TicketState(
-    ticket=Ticket(
-        raw_text="I've been trying to update my billing address on the portal for the past hour, but it keeps giving me Error Code 502. My monthly charge of $49.99 goes through tomorrow and I don't want it billed to my old card.",
-        customer_sentiment="general",  # placeholder, intake_node will overwrite this
-        key_entities=[],
+    CLASSIFIER_PROMPT = """You are an expert support ticket classifier. Given a customer ticket, its sentiment, and its extracted key entities, you must:
+            1. Classify the issue into exactly one category: "billing", "technical", "refund", "account", "other".
+            2. Determine the urgency of the ticket: "low", "medium", "high".
+            3. Give a confidence score between 0.0 and 1.0 indicating how certain you are about this classification. Be honest — use lower scores (below 0.7) when the ticket is ambiguous, vague, or could fit multiple categories.
+            Respond ONLY with a valid JSON object in this exact format, with no additional text, explanation, or markdown formatting:
+        {
+            "category": "<one of: billing, technical, refund, account, other>",
+            "urgency": "<one of: low, medium, high>",
+            "confidence_score": <float between 0.0 and 1.0>
+        }
+    """
+
+    raw_ticket = state.ticket.raw_text
+    sentiment = state.ticket.customer_sentiment
+    key_entities = state.ticket.key_entities
+
+    user_message = (
+        f"Here is the ticket {raw_ticket}\n"
+        f"Extracted sentiment: {sentiment}\n"
+        f"List of key entities: {key_entities}\n"
     )
-)
 
-result = intake_node(initial_state)
+    response = llm.invoke([
+        {"role": "system", "content": CLASSIFIER_PROMPT},
+        {"role": "user", "content": user_message},
+    ])
 
-print("\nSentiment:", result["ticket"].customer_sentiment)
-print("Key entities:", result["ticket"].key_entities)
+    output = response.content.strip()
+
+    try:
+        parsed = json.loads(output)
+    except json.JSONDecodeError:
+        parsed = {"urgency": "medium", "category": " ", "confidence_score" : 0.5}
+
+    updated_classification = Classification(
+        category = parsed.get("category", "other"),
+        urgency = parsed.get("urgency", "medium"),
+        confidence_score= parsed.get("confidence_score", 0.5)
+    )
+
+    return {"classification" : updated_classification}

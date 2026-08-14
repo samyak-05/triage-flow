@@ -6,8 +6,15 @@ class Ticket(BaseModel):
     customer_sentiment: Literal['angry','happy','satisfactory','frustrated','general']
     key_entities: list[str] = Field(default_factory=list)
 
+class Classification(BaseModel):
+    category: Literal["billing", "technical", "refund", "account", "other"]
+    urgency: Literal["low", "medium", "high"]
+    confidence_score: float = Field(ge=0.0, le=1.0)
+
 #State for the graph
 class TicketState(BaseModel):
     """The full graph state — passed between all nodes."""
     ticket: Ticket | None = None
+    classification : Classification | None = None
+
     
