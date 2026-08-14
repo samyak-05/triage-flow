@@ -2,7 +2,9 @@ import json
 from dotenv import load_dotenv
 from langchain_groq import ChatGroq
 from langgraph.graph import StateGraph, START, END
-from schemas import TicketState, Ticket, Classification
+from schemas import TicketState, Ticket, Classification, Retrieval
+from langchain_chroma import Chroma
+from langchain_huggingface import HuggingFaceEmbeddings
 
 load_dotenv()
 
@@ -93,3 +95,31 @@ def classifier_node(state : TicketState) -> dict:
     )
 
     return {"classification" : updated_classification}
+
+#Retrieval Node
+embeddings = HuggingFaceEmbeddings(model_name="sentence-transformers/all-MiniLM-L6-v2")
+
+vectorstore = Chroma(
+    collection_name="policy_knowledge_base",
+    embedding_function=embeddings,
+    persist_directory="./chroma_db",
+)
+
+
+def retrieval_node(state: TicketState) -> dict:
+    """Retrieves relevant policy snippets from the vector store based on the
+    ticket's category and key entities."""
+
+    key_entities = state.ticket.key_entities
+    category = state.classification.category
+
+    search_query = f"{category} " + " ".join(key_entities)
+
+    results = vectorstore.similarity_search(search_query, k=3)
+
+    snippets = [doc.page_content for doc in results]
+    source_docs = [doc.metadata.get("source", "unknown") for doc in results]
+
+    context = Retrieval(snippets=snippets, source_docs=source_docs)
+    return {"retrieval": context}
+    
