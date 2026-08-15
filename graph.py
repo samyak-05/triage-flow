@@ -297,3 +297,32 @@ def resolution_node(state: TicketState) -> dict:
     )
 
     return {"status": final_status}
+
+builder = StateGraph(TicketState)
+
+builder.add_node("intake", intake_node)
+builder.add_node("classifier", classifier_node)
+builder.add_node("retrieval", retrieval_node)
+builder.add_node("draft_response", draft_response_node)
+builder.add_node("escalation", escalation_node)
+builder.add_node("resolution", resolution_node)
+
+builder.add_edge(START, "intake")
+builder.add_edge("intake", "classifier")
+builder.add_edge("classifier", "retrieval")
+builder.add_edge("retrieval", "draft_response")
+
+builder.add_conditional_edges(
+    "draft_response",
+    router_function,
+    {
+        "escalate": "escalation",
+        "resolve": "resolution",
+    },
+)
+
+builder.add_edge("escalation", END)
+builder.add_edge("resolution", END)
+
+
+graph = builder.compile()
