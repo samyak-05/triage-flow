@@ -2,7 +2,7 @@ import json
 from dotenv import load_dotenv
 from langchain_groq import ChatGroq
 from langgraph.graph import StateGraph, START, END
-from schemas import TicketState, Ticket, Classification, Retrieval
+from schemas import TicketState, Ticket, Classification, Retrieval, Response
 from langchain_chroma import Chroma
 from langchain_huggingface import HuggingFaceEmbeddings
 
@@ -122,4 +122,59 @@ def retrieval_node(state: TicketState) -> dict:
 
     context = Retrieval(snippets=snippets, source_docs=source_docs)
     return {"retrieval": context}
-    
+
+def draft_response_node(state : TicketState) -> dict:
+    sentiment = state.ticket.customer_sentiment
+    raw_text = state.ticket.raw_text
+    snippets = state.retrieval.snippets
+    category = state.classification.category
+
+    RESPONSE_PROMPT = """You are a customer support agent writing a reply directly to a customer.
+
+        You will be given the customer's original message, their sentiment, the issue category, and 
+        relevant excerpts from our official policy documents. You must:
+
+        1. Base your reply strictly on the provided policy context — do not invent policy details, 
+           timelines, or amounts that are not supported by the context.
+        2. Match your tone to the customer's sentiment — be extra empathetic and acknowledge their 
+           frustration if they are angry or frustrated, and keep a warm, professional tone otherwise.
+        3. Be concise and clear — state the resolution or next steps plainly, without unnecessary jargon.
+        4. If the provided policy context does not fully address the customer's specific situation, 
+           do not guess — instead, acknowledge the issue and let the customer know a specialist will 
+           follow up with them directly.
+
+        Respond ONLY with a valid JSON object in this exact format, with no additional text, 
+        explanation, or markdown formatting:
+
+        {
+            "reply_text": "<the full customer-facing reply>",
+            "cites_policy": <true if the reply is grounded in the provided policy context, false if the context was insufficient>
+        }
+    """
+
+    user_message = (
+        f"Customer's original message:\n{raw_text}\n\n"
+        f"Customer sentiment: {sentiment}\n"
+        f"Issue category: {category}\n\n"
+        f"Relevant policy context (use this to ground your reply):\n"
+        + "\n---\n".join(snippets)
+    )
+
+    response = llm.invoke([
+            {"role": "system", "content": RESPONSE_PROMPT},
+            {"role": "user", "content": user_message},
+    ])
+
+    raw_output = response.content.strip()
+
+    try:
+        parsed = json.loads(raw_output)
+    except json.JSONDecodeError:
+        parsed = {"reply_text": "Something went wrong, a specialist will follow up shortly.", "cites_policy": False}
+
+    updatedResponse = Response(
+        reply=parsed.get("reply_text", "A specialist will follow up shortly."),
+        context_used=parsed.get("cites_policy", False),
+    )
+
+    return {"response" : updatedResponse}

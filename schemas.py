@@ -11,10 +11,20 @@ class Classification(BaseModel):
     urgency: Literal["low", "medium", "high"]
     confidence_score: float = Field(ge=0.0, le=1.0)
 
+class Retrieval(BaseModel):
+    snippets : list[str] = Field(default_factory=list)
+    source_docs : list[str] = Field(default_factory=list)
+
+class Response(BaseModel):
+    reply : str
+    context_used : bool = False
+    
 #State for the graph
 class TicketState(BaseModel):
     """The full graph state — passed between all nodes."""
     ticket: Ticket | None = None
     classification : Classification | None = None
+    retrieval : Retrieval | None = None
+    response : Response | None = None
 
     
