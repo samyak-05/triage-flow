@@ -2,7 +2,7 @@ import json
 from dotenv import load_dotenv
 from langchain_groq import ChatGroq
 from langgraph.graph import StateGraph, START, END
-from schemas import TicketState, Ticket, Classification, Retrieval, Response
+from schemas import TicketState, Ticket, Classification, Retrieval, Response, FinalStatus
 from langchain_chroma import Chroma
 from langchain_huggingface import HuggingFaceEmbeddings
 
@@ -16,13 +16,13 @@ def intake_node(state: TicketState) -> dict:
     """Takes customer feedback as input, analyzes tone, and extracts key entities."""
 
     INTAKE_PROMPT = """You are a ticket intake analyst. Given a raw customer message (feedback, complaint, or support request), you must:
-        1. Determine the customer's sentiment. Choose exactly one of: "angry", "frustrated", "neutral", "happy", "satisfactory".
+        1. Determine the customer's sentiment. Choose exactly one of: "angry", "frustrated", "general", "happy", "satisfactory".
         2. Extract key entities mentioned in the message — specific nouns like order numbers, product names, issue types, dates, or amounts — that downstream nodes will need to classify and resolve the ticket.
 
         Respond ONLY with a valid JSON object in this exact format, with no additional text, explanation, or markdown formatting:
 
         {
-            "customer_sentiment": "<one of: angry, frustrated, neutral, happy, satisfactory>",
+            "customer_sentiment": "<one of: angry, frustrated, general, happy, satisfactory>",
             "key_entities": ["<entity1>", "<entity2>", ...]
         }
     """
@@ -40,11 +40,11 @@ def intake_node(state: TicketState) -> dict:
     try:
         parsed = json.loads(raw_output)
     except json.JSONDecodeError:
-        parsed = {"customer_sentiment": "neutral", "key_entities": []}
+        parsed = {"customer_sentiment": "general", "key_entities": []}
 
     updated_ticket = Ticket(
         raw_text=raw_text,
-        customer_sentiment=parsed.get("customer_sentiment", "neutral"),
+        customer_sentiment=parsed.get("customer_sentiment", "general"),
         key_entities=parsed.get("key_entities", []),
     )
 
@@ -178,3 +178,122 @@ def draft_response_node(state : TicketState) -> dict:
     )
 
     return {"response" : updatedResponse}
+
+#Router Function
+
+def router_function(state : TicketState) -> str:
+    sentiment = state.ticket.customer_sentiment
+    confidence_score = state.classification.confidence_score
+    category = state.classification.category
+
+    if sentiment in ['angry', 'frustrated']: 
+        return "escalate"
+    elif confidence_score < 0.7:
+        return "escalate"
+    elif category == "account" and confidence_score < 0.85:
+       return "escalate"
+    else: 
+        return "resolve"
+
+#Escalation Node
+def escalation_node(state: TicketState) -> dict:
+    """Escalates the current ticket for human processing and informs the customer."""
+
+    sentiment = state.ticket.customer_sentiment
+    confidence_score = state.classification.confidence_score
+    category = state.classification.category
+
+    REASON_PROMPT = """A support ticket is being escalated to a human agent instead of being 
+    auto-resolved. Given the ticket's sentiment, classification confidence, and category, you must:
+
+    1. Write a short, genuine internal reason explaining why this ticket was escalated 
+       (e.g. low confidence in classification, customer frustration, sensitive category) — 
+       this is for the human agent who will handle the ticket, not the customer.
+    2. Draft a brief, warm, professional message to the customer letting them know their 
+       request has been forwarded to a specialist who will follow up soon. Do not make 
+       promises about specific timelines unless typical for support escalations.
+
+    Respond ONLY with a valid JSON object in this exact format, with no additional text, 
+    explanation, or markdown formatting:
+
+    {
+        "escalation_reason": "<short internal reason, for the human agent>",
+        "customer_message": "<the message to send to the customer>"
+    }
+    """
+
+    user_message = (
+        f"Sentiment: {sentiment}\n"
+        f"Confidence score: {confidence_score}\n"
+        f"Category: {category}\n"
+    )
+
+    response = llm.invoke([
+        {"role": "system", "content": REASON_PROMPT},
+        {"role": "user", "content": user_message},
+    ])
+
+    raw_output = response.content.strip()
+
+    try:
+        parsed = json.loads(raw_output)
+    except json.JSONDecodeError:
+        parsed = {
+            "escalation_reason": "Escalated due to low confidence or customer sentiment.",
+            "customer_message": "Thank you for reaching out. Your request has been forwarded to a specialist who will follow up with you shortly.",
+        }
+
+    final_status = FinalStatus(
+        status="escalated",
+        reason=parsed.get("escalation_reason", "Escalated for human review."),
+        reply=parsed.get("customer_message", "Your request has been forwarded to a specialist."),
+    )
+
+    return {"status": final_status}
+
+#Resolve Node
+def resolution_node(state: TicketState) -> dict:
+    """Finalizes an auto-resolved ticket by generating a polished final reply to send to the customer."""
+
+    raw_text = state.ticket.raw_text
+    draft_reply = state.response.reply
+    category = state.classification.category
+
+    RESOLUTION_PROMPT = """A draft customer support reply has already been written and approved 
+    for auto-resolution (no human review needed). Your job is to finalize this reply — polish the 
+    wording, make sure it sounds warm and professional, and confirm it clearly closes out the 
+    customer's issue. Do not change any policy details, amounts, or timelines mentioned in the draft.
+
+    Respond ONLY with a valid JSON object in this exact format, with no additional text, 
+    explanation, or markdown formatting:
+
+    {
+        "final_reply": "<the polished final reply to send to the customer>"
+    }
+    """
+
+    user_message = (
+        f"Original customer message: {raw_text}\n"
+        f"Issue category: {category}\n"
+        f"Draft reply to finalize:\n{draft_reply}"
+    )
+
+    response = llm.invoke([
+        {"role": "system", "content": RESOLUTION_PROMPT},
+        {"role": "user", "content": user_message},
+    ])
+
+    raw_output = response.content.strip()
+
+    try:
+        parsed = json.loads(raw_output)
+    except json.JSONDecodeError:
+        parsed = {"final_reply": draft_reply}
+
+    final_status = FinalStatus(
+        status="resolved",
+        reason=None,
+        reply=parsed.get("final_reply", draft_reply),
+    )
+
+    return {"status": final_status}

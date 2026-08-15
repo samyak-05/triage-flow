@@ -18,6 +18,11 @@ class Retrieval(BaseModel):
 class Response(BaseModel):
     reply : str
     context_used : bool = False
+
+class FinalStatus(BaseModel):
+    status : Literal['pending', 'resolved','escalated']
+    reason : str | None = None
+    reply : str | None = None
     
 #State for the graph
 class TicketState(BaseModel):
@@ -26,5 +31,6 @@ class TicketState(BaseModel):
     classification : Classification | None = None
     retrieval : Retrieval | None = None
     response : Response | None = None
-
+    status : FinalStatus | None = None
+    
     

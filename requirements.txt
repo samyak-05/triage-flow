@@ -1,9 +1,11 @@
 langgraph
 langchain
-langchain_groq
+langchain-groq
 langchain-community
 pydantic
-chromadb
 streamlit
 python-dotenv
 sqlalchemy
+pypdf
+langchain-chroma
+langchain-huggingface
