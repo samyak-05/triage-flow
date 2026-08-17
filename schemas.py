@@ -3,6 +3,7 @@ from typing import Literal
 
 class Ticket(BaseModel):
     raw_text: str
+    is_support_issue : bool = True
     customer_sentiment: Literal['angry','happy','satisfactory','frustrated','general']
     key_entities: list[str] = Field(default_factory=list)
 
@@ -32,5 +33,6 @@ class TicketState(BaseModel):
     retrieval : Retrieval | None = None
     response : Response | None = None
     status : FinalStatus | None = None
+    chat_history: list[str] = Field(default_factory=list)
     
     
