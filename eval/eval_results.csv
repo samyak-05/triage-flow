@@ -1,0 +1,24 @@
+ticket,expected_is_issue,actual_is_issue,issue_detection_ok,expected_sentiment,actual_sentiment,sentiment_ok,expected_category,actual_category,category_ok,confidence,expected_route,actual_route,route_ok
+"I was charged twice for my last order (#48291), please refun...",True,True,True,angry,angry,True,refund,refund,True,0.93,escalate,escalate,True
+This is the THIRD time my package has been delayed. I am abs...,True,True,True,angry,angry,True,refund,refund,True,0.95,escalate,escalate,True
+Your app crashed and I lost all my cart items right before c...,True,True,True,angry,angry,True,technical,technical,True,0.95,escalate,escalate,True
+I've been on hold for an hour and no one is helping me. This...,True,True,True,angry,angry,True,other,other,True,0.92,escalate,escalate,True
+"Hi, I forgot my account password and the reset link isn't wo...",True,True,True,frustrated,frustrated,True,account,account,True,0.96,escalate,resolve,False
+The laptop I bought last week arrived with a cracked screen....,True,True,True,frustrated,angry,False,refund,refund,True,0.95,escalate,escalate,True
+"My subscription renewed but I cancelled it two weeks ago, wh...",True,True,True,frustrated,angry,False,billing,billing,True,0.92,escalate,escalate,True
+Why is my refund taking so long? It's already been 10 days.,True,True,True,frustrated,frustrated,True,refund,refund,True,0.97,escalate,resolve,False
+"Something's wrong with my order I think, not sure what happe...",True,True,True,general,frustrated,False,other,other,True,0.75,escalate,escalate,True
+"The website does something weird when I try to check out, no...",True,True,True,general,frustrated,False,technical,technical,True,0.86,escalate,resolve,False
+What is your policy on returning opened electronics?,True,True,True,general,general,True,refund,refund,True,0.95,resolve,resolve,True
+Can you tell me your standard shipping timeframes for intern...,True,True,True,general,general,True,other,other,True,0.96,resolve,resolve,True
+How do I update my email address on my account?,True,True,True,general,general,True,account,account,True,0.97,resolve,resolve,True
+Can I change my shipping address before my order ships?,True,True,True,general,general,True,other,account,False,0.9,resolve,resolve,True
+Just wanted to say thank you — my order arrived a day early ...,True,False,False,happy,happy,True,other,N/A (small talk),,N/A,resolve,small_talk,False
+"Loved the quality of the product, will definitely order agai...",True,False,False,happy,happy,True,other,N/A (small talk),,N/A,resolve,small_talk,False
+"The product is fine, just wanted to confirm the warranty per...",True,True,True,satisfactory,general,False,other,other,True,0.95,resolve,resolve,True
+"Everything was okay with my order, just curious about your l...",True,True,True,satisfactory,general,False,other,other,True,0.96,resolve,resolve,True
+"Kind of annoyed the discount code didn't apply at checkout, ...",True,True,True,frustrated,frustrated,True,billing,billing,True,0.95,escalate,resolve,False
+Can someone check if my account email is linked correctly? N...,True,True,True,general,general,True,account,account,True,0.92,escalate,resolve,False
+hello how are you,False,False,True,general,general,True,N/A,N/A (small talk),,N/A,small_talk,small_talk,True
+"thanks so much, have a great day!",False,False,True,happy,happy,True,N/A,N/A (small talk),,N/A,small_talk,small_talk,True
+"just testing this out, no real issue",False,False,True,general,general,True,N/A,N/A (small talk),,N/A,small_talk,small_talk,True
